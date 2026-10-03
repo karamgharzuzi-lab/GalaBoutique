@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
+import SafeImage from "@/components/ui/SafeImage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
@@ -176,11 +176,7 @@ function CartInner() {
           <div key={`${item.productId}-${item.size}-${item.color}`} className="bg-white border border-brand-cream-dark rounded-xl p-3 flex gap-3">
             {/* Thumbnail */}
             <div className="w-20 h-20 flex-shrink-0 rounded-md overflow-hidden bg-brand-cream-dark/30">
-              {item.imageUrl ? (
-                <Image src={item.imageUrl} alt={item.nameEn} width={80} height={80} className="object-cover w-full h-full" />
-              ) : (
-                <div className="w-full h-full bg-brand-cream-dark" />
-              )}
+              <SafeImage src={item.imageUrl} alt={locale === "he" ? item.nameHe : item.nameEn} width={80} height={80} className="object-cover w-full h-full" />
             </div>
 
             {/* Details */}

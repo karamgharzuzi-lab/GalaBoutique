@@ -12,8 +12,35 @@ import Button from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import type { Product, ProductVariant } from "@/lib/types";
 import { SIZES, LETTER_SIZES, NUMBER_SIZES, CATEGORIES } from "@/lib/types";
+import { z } from "zod";
 
 interface ColorDef { name: string; hex: string }
+
+const variantSchema = z.object({
+  size: z.string(),
+  color: z.string().min(1, "שם הצבע הוא שדה חובה"),
+  colorHex: z.string().regex(/^#[0-9A-F]{6}$/i, "קוד צבע לא תקין"),
+  quantity: z.number().int().min(0, "הכמות חייבת להיות מספר שלם וחיובי"),
+  price: z.number().positive("המחיר חייב להיות גדול מ-0"),
+  salePrice: z.number().positive("מחיר המבצע חייב להיות גדול מ-0").optional(),
+});
+
+const productFormSchema = z.object({
+  name: z.object({
+    en: z.string().trim().min(1, "שם המוצר באנגלית הוא שדה חובה"),
+    he: z.string().trim().min(1, "שם המוצר בעברית הוא שדה חובה"),
+  }),
+  description: z.object({
+    en: z.string(),
+    he: z.string(),
+  }),
+  category: z.string().min(1, "קטגוריה היא שדה חובה"),
+  sizeType: z.enum(["letters", "numbers"]),
+  images: z.array(z.string().url("כתובת תמונה לא תקינה")).min(1, "יש להעלות לפחות תמונה אחת"),
+  variants: z.array(variantSchema).min(1, "יש להגדיר לפחות וריאנט אחד עם מחיר תקין"),
+  isBestSeller: z.boolean(),
+  isSpecialOffer: z.boolean(),
+});
 
 // Lookup table: hex → Hebrew label (approximate matching via RGB distance)
 const COLOR_NAME_MAP: Array<{ hex: string; he: string; en: string }> = [
@@ -68,6 +95,14 @@ const DEFAULT_COLORS: ColorDef[] = [
 ];
 
 type VariantKey = `${string}__${string}`;
+
+/** Thrown when the browser can't decode/convert a picked file (e.g. HEIC on Android/Chrome). */
+class UnsupportedImageError extends Error {
+  constructor() {
+    super("unsupported-image");
+    this.name = "UnsupportedImageError";
+  }
+}
 
 /* ─────────────────────────────────────── */
 
@@ -140,9 +175,13 @@ export default function ProductForm({ initial }: ProductFormProps) {
   const [isSpecialOffer, setIsSpecialOffer] = useState(initial?.isSpecialOffer ?? false);
 
   // Images
-  const [images, setImages] = useState<string[]>(initial?.images ?? []);
+  const [images, setImages] = useState<string[]>(() => (initial?.images ?? []).filter(Boolean));
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Images uploaded during this edit session (not yet saved to the product)
+  const sessionUploads = useRef<Set<string>>(new Set());
+  // Saved images the admin removed — deleted from Storage only after a successful save
+  const pendingDeletes = useRef<Set<string>>(new Set());
 
   // Colors
   const [colors, setColors] = useState<ColorDef[]>(() => {
@@ -191,54 +230,96 @@ export default function ProductForm({ initial }: ProductFormProps) {
   }
 
   async function compressImage(file: File): Promise<Blob> {
-    return new Promise((resolve) => {
-      const img = document.createElement("img");
+    // Always settles: rejects if the browser can't decode the file (e.g. HEIC on Chrome/Android),
+    // if the canvas fails, or if decoding takes too long — instead of hanging forever.
+    return new Promise((resolve, reject) => {
+      let settled = false;
       const objectUrl = URL.createObjectURL(file);
-      img.onload = () => {
+      const finish = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         URL.revokeObjectURL(objectUrl);
-        const MAX_DIM = 1400;
-        const ratio = Math.min(1, MAX_DIM / Math.max(img.width, img.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(img.width * ratio);
-        canvas.height = Math.round(img.height * ratio);
-        canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
-        canvas.toBlob((blob) => resolve(blob!), "image/jpeg", 0.82);
+        fn();
       };
+      const timer = setTimeout(() => finish(() => reject(new Error("timeout"))), 30000);
+      const img = document.createElement("img");
+      img.onload = () => {
+        try {
+          const MAX_DIM = 1400;
+          const ratio = Math.min(1, MAX_DIM / Math.max(img.width, img.height));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * ratio);
+          canvas.height = Math.round(img.height * ratio);
+          const ctx = canvas.getContext("2d");
+          if (!ctx || !canvas.width || !canvas.height) {
+            finish(() => reject(new UnsupportedImageError()));
+            return;
+          }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob((blob) => {
+            if (blob && blob.size > 0) finish(() => resolve(blob));
+            else finish(() => reject(new UnsupportedImageError()));
+          }, "image/jpeg", 0.82);
+        } catch {
+          finish(() => reject(new UnsupportedImageError()));
+        }
+      };
+      img.onerror = () => finish(() => reject(new UnsupportedImageError()));
       img.src = objectUrl;
     });
   }
 
-  async function handleImageUpload(files: FileList | null) {
-    if (!files?.length) return;
+  async function handleImageUpload(fileList: FileList | File[] | null) {
+    const files = fileList ? Array.from(fileList) : [];
+    if (!files.length) return;
     setUploading(true);
+    let unsupported = 0;
+    let failed = 0;
     try {
       const storage = await getStorageInstance();
-      const urls = await Promise.all(
-        Array.from(files).map(async (file) => {
+      const results = await Promise.allSettled(
+        files.map(async (file) => {
           const blob = await compressImage(file);
           const path = `products/${Date.now()}_${Math.random().toString(36).slice(2)}.jpg`;
-          const r = storageRef(storage, path);
-          return new Promise<string>((resolve, reject) => {
-            const task = uploadBytesResumable(r, blob, { contentType: "image/jpeg" });
-            task.on("state_changed", null, reject, async () => {
-              resolve(await getDownloadURL(task.snapshot.ref));
-            });
-          });
+          // UploadTask is awaitable: resolves on success, rejects on any error
+          const snap = await uploadBytesResumable(storageRef(storage, path), blob, { contentType: "image/jpeg" });
+          return getDownloadURL(snap.ref);
         })
       );
-      setImages((prev) => [...prev, ...urls]);
+      const urls: string[] = [];
+      results.forEach((r) => {
+        if (r.status === "fulfilled" && r.value) urls.push(r.value);
+        else if (r.status === "rejected" && r.reason instanceof UnsupportedImageError) unsupported++;
+        else failed++;
+      });
+      urls.forEach((u) => sessionUploads.current.add(u));
+      if (urls.length) setImages((prev) => [...prev, ...urls]);
     } catch {
-      toast("העלאה נכשלה", "error");
+      failed = files.length;
     }
     setUploading(false);
+    if (unsupported) toast(`${unsupported} תמונות בפורמט לא נתמך (למשל HEIC). יש לבחור JPG או PNG`, "error");
+    if (failed) toast(`העלאת ${failed} תמונות נכשלה, נסה שוב`, "error");
   }
 
-  async function removeImage(url: string) {
+  async function deleteFromStorage(url: string) {
     try {
-      const r = storageRef(await getStorageInstance(), url);
-      await deleteObject(r);
+      await deleteObject(storageRef(await getStorageInstance(), url));
     } catch {}
+  }
+
+  function removeImage(url: string) {
     setImages((prev) => prev.filter((u) => u !== url));
+    if (sessionUploads.current.has(url)) {
+      // Uploaded in this session and never saved — safe to delete right away
+      sessionUploads.current.delete(url);
+      deleteFromStorage(url);
+    } else {
+      // Belongs to the saved product — delete only after the change is saved,
+      // otherwise "Cancel" would leave the product pointing at a deleted file.
+      pendingDeletes.current.add(url);
+    }
   }
 
   function moveImageLeft(idx: number) {
@@ -270,12 +351,36 @@ export default function ProductForm({ initial }: ProductFormProps) {
   const activeSizes = sizeType === "numbers" ? NUMBER_SIZES : LETTER_SIZES;
 
   async function handleSave() {
+    if (uploading) {
+      toast("נא להמתין לסיום העלאת התמונות", "error");
+      setOpenSection("media");
+      return;
+    }
     if (!name.trim()) {
       toast("שם המוצר הוא שדה חובה", "error");
       setOpenSection("basics");
       return;
     }
     setSaving(true);
+
+    // Validate that if quantity or salePrice is entered, price is also entered.
+    for (const size of activeSizes) {
+      for (const color of colors) {
+        const v = getVariant(size, color.name);
+        if ((v.qty || v.salePrice) && !v.price) {
+          toast(`נא להזין מחיר עבור מידה ${size} וצבע ${color.name}`, "error");
+          setOpenSection("variants");
+          setSaving(false);
+          return;
+        }
+        if (v.price && v.salePrice && parseFloat(v.salePrice) >= parseFloat(v.price)) {
+          toast(`מחיר המבצע עבור מידה ${size} וצבע ${color.name} חייב להיות נמוך מהמחיר המקורי`, "error");
+          setOpenSection("variants");
+          setSaving(false);
+          return;
+        }
+      }
+    }
 
     const builtVariants: ProductVariant[] = [];
     activeSizes.forEach((size) => {
@@ -305,6 +410,25 @@ export default function ProductForm({ initial }: ProductFormProps) {
       isSpecialOffer,
     };
 
+    // Explicit Schema Validation using Zod
+    const validationResult = productFormSchema.safeParse(data);
+    if (!validationResult.success) {
+      const firstIssue = validationResult.error.issues[0];
+      const errorMsg = firstIssue?.message || "נתוני הטופס אינם תקינים";
+      toast(errorMsg, "error");
+      
+      const path = firstIssue?.path;
+      if (path?.includes("variants")) {
+        setOpenSection("variants");
+      } else if (path?.includes("images")) {
+        setOpenSection("media");
+      } else {
+        setOpenSection("basics");
+      }
+      setSaving(false);
+      return;
+    }
+
     try {
       if (initial) {
         await updateProduct(initial.id, data);
@@ -312,12 +436,25 @@ export default function ProductForm({ initial }: ProductFormProps) {
       } else {
         await createProduct(data);
         toast("המוצר נוצר");
-        router.push(`/${locale}/admin/products`);
       }
+      // Saved successfully — now it's safe to remove files the admin deleted
+      pendingDeletes.current.forEach((url) => { deleteFromStorage(url); });
+      pendingDeletes.current.clear();
+      sessionUploads.current.clear();
+      router.refresh();
+      router.push(`/${locale}/admin/products`);
     } catch {
       toast("שמירת המוצר נכשלה", "error");
     }
     setSaving(false);
+  }
+
+  function handleCancel() {
+    // Clean up files uploaded in this session that were never saved to the product
+    sessionUploads.current.forEach((url) => { deleteFromStorage(url); });
+    sessionUploads.current.clear();
+    pendingDeletes.current.clear();
+    router.push(`/${locale}/admin/products`);
   }
 
   const variantCount = Array.from(variants.values()).filter((v) => v.price && parseFloat(v.price) > 0).length;
@@ -372,33 +509,41 @@ export default function ProductForm({ initial }: ProductFormProps) {
         onToggle={() => setOpenSection(openSection === "media" ? "variants" : "media")}
       >
         <div
-          onClick={() => fileRef.current?.click()}
-          onDrop={(e) => { e.preventDefault(); handleImageUpload(e.dataTransfer.files); }}
+          onClick={() => !uploading && fileRef.current?.click()}
+          onDrop={(e) => { e.preventDefault(); if (!uploading) handleImageUpload(e.dataTransfer.files); }}
           onDragOver={(e) => e.preventDefault()}
-          className="border border-dashed border-brand-cream-dark rounded-md p-8 text-center cursor-pointer hover:border-brand-gold/50 hover:bg-brand-cream/30 transition-colors"
+          className={cn(
+            "border border-dashed border-brand-cream-dark rounded-md p-8 text-center transition-colors",
+            uploading ? "opacity-60 cursor-wait" : "cursor-pointer hover:border-brand-gold/50 hover:bg-brand-cream/30"
+          )}
         >
           <p className="text-sm text-brand-brown/70">גרור תמונות לכאן, או לחץ לבחירה</p>
-          <p className="text-xs text-brand-brown/40 mt-1">התמונה הראשונה היא הראשית</p>
+          <p className="text-xs text-brand-brown/40 mt-1">התמונה הראשונה היא הראשית · JPG / PNG / WEBP</p>
         </div>
-        <input ref={fileRef} type="file" accept="image/*" multiple className="hidden"
-          onChange={(e) => handleImageUpload(e.target.files)}
+        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple className="hidden"
+          onChange={(e) => {
+            // Copy the files, then clear the input so picking the same file again still triggers onChange
+            const picked = e.target.files ? Array.from(e.target.files) : [];
+            e.target.value = "";
+            handleImageUpload(picked);
+          }}
         />
-        {uploading && <p className="text-xs text-brand-brown/60 animate-pulse mt-2">מעלה...</p>}
+        {uploading && <p className="text-xs text-brand-brown/60 animate-pulse mt-2">מעלה תמונות... נא לא לצאת מהדף</p>}
         {images.length > 0 && (
           <div className="flex gap-3 flex-wrap mt-4">
             {images.map((url, i) => (
               <div key={url} className="relative group">
                 <Image src={url} alt="" width={88} height={88}
-                  className={cn("rounded-md object-cover w-22 h-22", i === 0 && "ring-2 ring-brand-gold")}
+                  className={cn("rounded-md object-cover w-[88px] h-[88px] bg-brand-cream-dark/30", i === 0 && "ring-2 ring-brand-gold")}
                 />
                 {i > 0 && (
-                  <button onClick={() => moveImageLeft(i)}
-                    className="absolute top-0 left-0 bg-brand-gold text-brand-brown w-5 h-5 rounded-br-md text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity"
-                    aria-label="הזז שמאלה"
-                  >←</button>
+                  <button type="button" onClick={() => moveImageLeft(i)}
+                    className="absolute top-0 left-0 bg-brand-gold text-brand-brown w-6 h-6 rounded-br-md text-[11px] font-bold md:opacity-0 md:group-hover:opacity-100 transition-opacity"
+                    aria-label="הזז קדימה"
+                  >→</button>
                 )}
-                <button onClick={() => removeImage(url)}
-                  className="absolute top-0 right-0 bg-red-500 text-white w-5 h-5 rounded-bl-md text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity"
+                <button type="button" onClick={() => removeImage(url)}
+                  className="absolute top-0 right-0 bg-red-500 text-white w-6 h-6 rounded-bl-md text-[11px] font-bold md:opacity-0 md:group-hover:opacity-100 transition-opacity"
                   aria-label="הסר"
                 >×</button>
                 {i === 0 && <span className="absolute bottom-0 left-0 right-0 text-[8px] text-center bg-brand-gold/95 text-brand-brown rounded-b-md py-0.5 font-bold tracking-luxe uppercase">ראשית</span>}
@@ -505,19 +650,21 @@ export default function ProductForm({ initial }: ProductFormProps) {
                     const v = getVariant(size, color.name);
                     const qtyNum = parseInt(v.qty) || 0;
                     return (
-                      <td key={color.name} className={cn(
+                      <td key={`${size}__${color.name}`} className={cn(
                         "py-2 px-2",
                         qtyNum === 0 && v.price ? "bg-red-50/50" : ""
                       )}>
                         <div className="flex flex-col gap-1">
                           <div className="flex gap-1">
                             <input
+                              key={`${size}__${color.name}__qty`}
                               type="number" min="0" placeholder="Qty"
                               value={v.qty}
                               onChange={(e) => setVariantField(size, color.name, "qty", e.target.value)}
                               className="w-14 border border-brand-cream-dark rounded-md px-1.5 py-1 text-xs text-brand-brown bg-brand-cream focus:outline-none focus:ring-1 focus:ring-brand-gold"
                             />
                             <input
+                              key={`${size}__${color.name}__price`}
                               type="number" min="0" placeholder="₪"
                               value={v.price}
                               onChange={(e) => setVariantField(size, color.name, "price", e.target.value)}
@@ -525,6 +672,7 @@ export default function ProductForm({ initial }: ProductFormProps) {
                             />
                           </div>
                           <input
+                            key={`${size}__${color.name}__salePrice`}
                             type="number" min="0" placeholder="₪ Sale (opt)"
                             value={v.salePrice}
                             onChange={(e) => setVariantField(size, color.name, "salePrice", e.target.value)}
@@ -543,11 +691,11 @@ export default function ProductForm({ initial }: ProductFormProps) {
 
       {/* Save bar — sticky */}
       <div className="sticky bottom-16 md:bottom-0 z-20 bg-brand-cream/95 backdrop-blur-md py-4 -mx-5 px-5 border-t border-brand-cream-dark flex justify-end gap-3">
-        <Button variant="outline" onClick={() => router.push(`/${locale}/admin/products`)}>
+        <Button variant="outline" onClick={handleCancel}>
           ביטול
         </Button>
-        <Button loading={saving} onClick={handleSave}>
-          {saving ? "שומר..." : initial ? "שמור שינויים" : "צור מוצר"}
+        <Button loading={saving} disabled={uploading} onClick={handleSave}>
+          {uploading ? "ממתין להעלאה..." : saving ? "שומר..." : initial ? "שמור שינויים" : "צור מוצר"}
         </Button>
       </div>
     </div>

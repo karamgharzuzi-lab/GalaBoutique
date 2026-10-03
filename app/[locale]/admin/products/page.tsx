@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, Suspense } from "react";
-import Image from "next/image";
+import SafeImage from "@/components/ui/SafeImage";
 import Link from "next/link";
 import { useLocale } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -181,11 +181,7 @@ function ProductsInner() {
               >
                 {/* Thumbnail */}
                 <div className="w-14 h-14 rounded-md overflow-hidden bg-brand-cream-dark/30 flex-shrink-0">
-                  {product.images[0] ? (
-                    <Image src={product.images[0]} alt={product.name.en} width={56} height={56} className="object-cover w-full h-full" />
-                  ) : (
-                    <div className="w-full h-full bg-brand-cream-dark" />
-                  )}
+                  <SafeImage src={product.images?.[0]} alt={product.name.he || product.name.en} width={56} height={56} className="object-cover w-full h-full" />
                 </div>
 
                 {/* Info */}

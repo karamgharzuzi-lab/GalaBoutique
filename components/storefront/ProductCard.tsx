@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+import SafeImage, { ImagePlaceholder } from "@/components/ui/SafeImage";
 import { useLocale, useTranslations } from "next-intl";
 import type { Product } from "@/lib/types";
 
@@ -15,7 +15,7 @@ export default function ProductCard({ product }: ProductCardProps) {
 
   const name = product.name[locale] || product.name.en;
   const isOutOfStock = product.variants.every((v) => v.quantity === 0);
-  const primaryImage = product.images[0] || "";
+  const primaryImage = product.images?.[0] || "";
 
   // Unique colors for swatch display
   const colors = Array.from(
@@ -31,25 +31,16 @@ export default function ProductCard({ product }: ProductCardProps) {
     <Link href={`/${locale}/product/${product.id}`} className="group block tap-soft">
       {/* Image */}
       <div className="relative aspect-[3/4] bg-brand-cream-dark/30 overflow-hidden rounded-xl">
-        {primaryImage ? (
-          <Image
-            src={primaryImage}
-            alt={name}
-            fill
-            className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-            sizes="(max-width: 768px) 50vw, 33vw"
-            placeholder="blur"
-            blurDataURL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-brand-cream-dark">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <circle cx="8.5" cy="8.5" r="1.5" />
-              <polyline points="21 15 16 10 5 21" />
-            </svg>
-          </div>
-        )}
+        <SafeImage
+          src={primaryImage}
+          alt={name}
+          fill
+          className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+          sizes="(max-width: 768px) 50vw, 33vw"
+          placeholder="blur"
+          blurDataURL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+          fallback={<ImagePlaceholder iconSize={48} />}
+        />
 
         {isOutOfStock && (
           <div className="absolute inset-0 bg-brand-cream/70 backdrop-blur-[1px] flex items-center justify-center">

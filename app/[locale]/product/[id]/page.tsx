@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import SafeImage, { ImagePlaceholder } from "@/components/ui/SafeImage";
 import { useRouter } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
 import StorefrontLayout from "@/components/storefront/StorefrontLayout";
@@ -128,22 +128,15 @@ function ProductDetailInner({ id, locale }: { id: string; locale: string }) {
         onTouchEnd={handleSwipeEnd}
       >
         <div className="aspect-square relative">
-          {product.images.length > 0 ? (
-            <Image
-              src={product.images[imgIdx]}
-              alt={name}
-              fill
-              className="object-cover"
-              priority
-              sizes="(max-width: 768px) 100vw, 672px"
-            />
-          ) : (
-            <div className="w-full h-full bg-brand-cream-dark flex items-center justify-center">
-              <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" className="text-brand-cream">
-                <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" />
-              </svg>
-            </div>
-          )}
+          <SafeImage
+            src={product.images[imgIdx]}
+            alt={name}
+            fill
+            className="object-cover"
+            priority
+            sizes="(max-width: 768px) 100vw, 672px"
+            fallback={<ImagePlaceholder iconSize={64} />}
+          />
         </div>
 
         {/* Dot indicators */}
@@ -176,7 +169,7 @@ function ProductDetailInner({ id, locale }: { id: string; locale: string }) {
                 i === imgIdx ? "border-brand-gold ring-1 ring-brand-gold" : "border-brand-cream-dark"
               )}
             >
-              <Image src={img} alt="" width={56} height={56} className="object-cover w-full h-full" />
+              <SafeImage src={img} alt="" width={56} height={56} className="object-cover w-full h-full" fallback={<ImagePlaceholder iconSize={16} />} />
             </button>
           ))}
         </div>
