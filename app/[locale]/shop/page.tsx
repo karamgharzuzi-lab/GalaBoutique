@@ -8,9 +8,10 @@ import ProductCard from "@/components/storefront/ProductCard";
 import Button from "@/components/ui/Button";
 import { ProductCardSkeleton } from "@/components/ui/Skeleton";
 import { getProducts } from "@/lib/products";
-import type { Product } from "@/lib/types";
+import { getCategories } from "@/lib/categories";
+import type { Product, CategoryItem } from "@/lib/types";
 import type { QueryDocumentSnapshot, DocumentData } from "firebase/firestore";
-import { CATEGORIES, SIZES } from "@/lib/types";
+import { DEFAULT_CATEGORIES, SIZES } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 12;
@@ -25,6 +26,7 @@ export default function ShopPage() {
   const params = useSearchParams();
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
   const [loading, setLoading] = useState(true);
   const [hasMore, setHasMore] = useState(false);
   const [lastDoc, setLastDoc] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
@@ -33,6 +35,10 @@ export default function ShopPage() {
   const activeCategory = params.get("category") || "all";
   const activeSize = params.get("size") || "";
   const sortOrder = params.get("sort") || "newest";
+
+  useEffect(() => {
+    getCategories().then(setCategories);
+  }, []);
 
   const setParam = (key: string, value: string) => {
     const sp = new URLSearchParams(params.toString());
@@ -64,7 +70,7 @@ export default function ShopPage() {
 
   const categoryOptions = [
     { key: "all", label: tCat("all") },
-    ...CATEGORIES.map((c) => ({ key: c, label: tCat(c) })),
+    ...categories.map((c) => ({ key: c.id, label: c.label })),
   ];
 
   return (
@@ -73,8 +79,7 @@ export default function ShopPage() {
         {/* Header row */}
         <div className="flex items-end justify-between mb-5">
           <div>
-            <p className="eyebrow mb-1">{t("title")}</p>
-            <h1 className="h-display text-3xl text-brand-brown">The Edit</h1>
+            <h1 className="h-display text-3xl text-brand-brown">{t("title")}</h1>
           </div>
           <button
             onClick={() => setShowFilters((v) => !v)}

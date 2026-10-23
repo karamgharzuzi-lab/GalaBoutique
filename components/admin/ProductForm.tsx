@@ -1,17 +1,18 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
 import { ref as storageRef, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
 import { getStorageInstance } from "@/lib/firebase";
 import { createProduct, updateProduct } from "@/lib/products";
+import { getCategories, saveCategories, createCategoryId, getCategoryLabel } from "@/lib/categories";
 import { useToast } from "@/components/ui/Toast";
 import Button from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
-import type { Product, ProductVariant } from "@/lib/types";
-import { SIZES, LETTER_SIZES, NUMBER_SIZES, CATEGORIES } from "@/lib/types";
+import type { Product, ProductVariant, CategoryItem } from "@/lib/types";
+import { SIZES, LETTER_SIZES, NUMBER_SIZES, DEFAULT_CATEGORIES } from "@/lib/types";
 import { z } from "zod";
 
 interface ColorDef { name: string; hex: string }
@@ -170,9 +171,53 @@ export default function ProductForm({ initial }: ProductFormProps) {
   // Basic fields (single value written to both .en and .he)
   const [name, setName] = useState(initial?.name.he || initial?.name.en || "");
   const [desc, setDesc] = useState(initial?.description.he || initial?.description.en || "");
-  const [category, setCategory] = useState<Product["category"]>(initial?.category ?? "dresses");
+  const [category, setCategory] = useState<Product["category"]>(initial?.category ?? DEFAULT_CATEGORIES[0].id);
+  const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [savingNewCategory, setSavingNewCategory] = useState(false);
   const [isBestSeller, setIsBestSeller] = useState(initial?.isBestSeller ?? false);
   const [isSpecialOffer, setIsSpecialOffer] = useState(initial?.isSpecialOffer ?? false);
+
+  useEffect(() => {
+    getCategories().then((cats) => {
+      // If editing a product whose category was previously removed, still include it in the list so it's selectable
+      if (initial?.category && !cats.some((c) => c.id === initial.category)) {
+        setCategories([...cats, { id: initial.category, label: getCategoryLabel(cats, initial.category) }]);
+      } else {
+        setCategories(cats);
+        if (!initial?.category && cats.length > 0 && !cats.some((c) => c.id === category)) {
+          setCategory(cats[0].id);
+        }
+      }
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function handleAddInlineCategory() {
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) return;
+    const existing = categories.find((c) => c.label.trim().toLowerCase() === trimmed.toLowerCase());
+    if (existing) {
+      setCategory(existing.id);
+      setNewCategoryName("");
+      setAddingCategory(false);
+      return;
+    }
+    setSavingNewCategory(true);
+    try {
+      const id = createCategoryId(trimmed, categories.map((c) => c.id));
+      const next = [...categories, { id, label: trimmed }];
+      await saveCategories(next);
+      setCategories(next);
+      setCategory(id);
+      setNewCategoryName("");
+      setAddingCategory(false);
+      toast("הקטגוריה נוספה");
+    } catch {
+      toast("שמירת הקטגוריה נכשלה", "error");
+    }
+    setSavingNewCategory(false);
+  }
 
   // Images
   const [images, setImages] = useState<string[]>(() => (initial?.images ?? []).filter(Boolean));
@@ -464,7 +509,7 @@ export default function ProductForm({ initial }: ProductFormProps) {
       {/* Section 1: Basics */}
       <Section
         title="פרטי מוצר"
-        subtitle={`${name || "ללא שם"} · ${category}`}
+        subtitle={`${name || "ללא שם"} · ${getCategoryLabel(categories, category)}`}
         open={openSection === "basics"}
         onToggle={() => setOpenSection(openSection === "basics" ? "media" : "basics")}
       >
@@ -484,11 +529,65 @@ export default function ProductForm({ initial }: ProductFormProps) {
         <div className="flex flex-wrap items-center gap-5">
           <div>
             <FieldLabel>קטגוריה</FieldLabel>
-            <select value={category} onChange={(e) => setCategory(e.target.value as Product["category"])}
-              className="border border-brand-cream-dark rounded-md px-3 py-2.5 text-sm bg-brand-cream text-brand-brown"
-            >
-              {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            <div className="flex items-center gap-2 flex-wrap">
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="border border-brand-cream-dark rounded-md px-3 py-2.5 text-sm bg-brand-cream text-brand-brown"
+              >
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.label}</option>
+                ))}
+              </select>
+              {!addingCategory ? (
+                <button
+                  type="button"
+                  onClick={() => setAddingCategory(true)}
+                  className="px-3 py-2.5 text-xs font-semibold text-brand-brown border border-dashed border-brand-cream-dark rounded-md hover:border-brand-gold hover:bg-brand-cream/40 transition-colors"
+                >
+                  + קטגוריה חדשה
+                </button>
+              ) : (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    placeholder="שם הקטגוריה..."
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddInlineCategory();
+                      } else if (e.key === "Escape") {
+                        setAddingCategory(false);
+                        setNewCategoryName("");
+                      }
+                    }}
+                    dir="rtl"
+                    autoFocus
+                    className="border border-brand-gold rounded-md px-2.5 py-2 text-sm text-brand-brown bg-brand-cream w-36 focus:outline-none"
+                  />
+                  <Button
+                    size="sm"
+                    loading={savingNewCategory}
+                    disabled={!newCategoryName.trim()}
+                    onClick={handleAddInlineCategory}
+                  >
+                    הוסף
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setAddingCategory(false);
+                      setNewCategoryName("");
+                    }}
+                  >
+                    ביטול
+                  </Button>
+                </div>
+              )}
+            </div>
           </div>
           <label className="flex items-center gap-2 cursor-pointer mt-5">
             <input type="checkbox" checked={isBestSeller} onChange={(e) => setIsBestSeller(e.target.checked)} className="rounded accent-brand-gold" />

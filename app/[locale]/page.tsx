@@ -4,6 +4,8 @@ import Image from "next/image";
 import StorefrontLayout from "@/components/storefront/StorefrontLayout";
 import ProductCard from "@/components/storefront/ProductCard";
 import { getProducts } from "@/lib/products";
+import { getCategories } from "@/lib/categories";
+import { DEFAULT_CATEGORIES } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -13,21 +15,20 @@ interface HomePageProps {
 
 export default async function HomePage({ params: { locale } }: HomePageProps) {
   const t = await getTranslations("home");
-  const tCat = await getTranslations("categories");
 
-  const [specialOffersResult, bestSellersResult] = await Promise.allSettled([
+  const [specialOffersResult, bestSellersResult, categoriesResult] = await Promise.allSettled([
     getProducts({ isSpecialOffer: true, pageSize: 8 }),
     getProducts({ isBestSeller: true, pageSize: 6 }),
+    getCategories(),
   ]);
   const specialOffers = specialOffersResult.status === "fulfilled" ? specialOffersResult.value.products : [];
   const bestSellers   = bestSellersResult.status === "fulfilled"   ? bestSellersResult.value.products   : [];
+  const categoryItems = categoriesResult.status === "fulfilled"    ? categoriesResult.value             : DEFAULT_CATEGORIES;
 
-  const categories = [
-    { key: "dresses", label: tCat("dresses") },
-    { key: "tops",    label: tCat("tops") },
-    { key: "pants",   label: tCat("pants") },
-    { key: "suits",   label: tCat("suits") },
-  ];
+  const categories = categoryItems.map((c) => ({
+    key: c.id,
+    label: c.label,
+  }));
 
   return (
     <StorefrontLayout locale={locale}>

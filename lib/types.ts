@@ -9,11 +9,16 @@ export interface ProductVariant {
   salePrice?: number;
 }
 
+export interface CategoryItem {
+  id: string;
+  label: string;
+}
+
 export interface Product {
   id: string;
   name: { en: string; he: string };
   description: { en: string; he: string };
-  category: "dresses" | "tops" | "pants" | "suits";
+  category: string;
   sizeType?: "letters" | "numbers";
   images: string[];
   variants: ProductVariant[];
@@ -48,7 +53,7 @@ export interface Order {
   shippingCost: number;
   subtotal: number;
   total: number;
-  status: "pending" | "confirmed" | "shipped" | "delivered" | "failed";
+  status: "pending" | "confirmed" | "shipped" | "delivered" | "failed" | "cancelled";
   locale: "en" | "he";
   createdAt?: Timestamp;
 }
@@ -69,3 +74,10 @@ export const LETTER_SIZES: ProductSize[] = ["XS", "S", "M", "L", "XL", "XXL", "X
 export const NUMBER_SIZES: ProductSize[] = ["34", "36", "38", "40", "42", "44", "46", "48", "50", "52", "54"];
 export const SIZES: ProductSize[] = [...LETTER_SIZES, ...NUMBER_SIZES];
 export const CATEGORIES: ProductCategory[] = ["dresses", "tops", "pants", "suits"];
+
+export const DEFAULT_CATEGORIES: CategoryItem[] = [
+  { id: "dresses", label: "שמלות" },
+  { id: "tops",    label: "חולצות" },
+  { id: "pants",   label: "מכנסיים" },
+  { id: "suits",   label: "חליפות" },
+];

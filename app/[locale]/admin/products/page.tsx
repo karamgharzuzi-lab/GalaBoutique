@@ -12,7 +12,8 @@ import Modal from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { getAllProducts, deleteProduct } from "@/lib/products";
-import type { Product } from "@/lib/types";
+import { getCategories, getCategoryLabel } from "@/lib/categories";
+import { DEFAULT_CATEGORIES, type Product, type CategoryItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -32,6 +33,7 @@ function ProductsInner() {
   const initialFilter = (searchParams.get("filter") as TabKey) || "all";
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<TabKey>(initialFilter);
@@ -42,6 +44,7 @@ function ProductsInner() {
 
   useEffect(() => {
     getAllProducts().then((p) => { setProducts(p); setLoading(false); });
+    getCategories().then(setCategories);
   }, []);
 
   async function handleDelete() {
@@ -143,10 +146,9 @@ function ProductsInner() {
           className="border border-brand-cream-dark rounded-md px-3 py-2 text-sm bg-white text-brand-brown"
         >
           <option value="all">כל הקטגוריות</option>
-          <option value="dresses">שמלות</option>
-          <option value="tops">חולצות</option>
-          <option value="pants">מכנסיים</option>
-          <option value="suits">חליפות</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>{c.label}</option>
+          ))}
         </select>
         <select
           value={sort}
@@ -188,7 +190,7 @@ function ProductsInner() {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-brand-brown truncate">{product.name.he || product.name.en}</p>
                   <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                    <span className="text-[11px] uppercase tracking-wide text-brand-brown/50">{product.category}</span>
+                    <span className="text-[11px] uppercase tracking-wide text-brand-brown/50">{getCategoryLabel(categories, product.category)}</span>
                     {product.isBestSeller && <Badge variant="sale">★</Badge>}
                     {product.isSpecialOffer && <Badge variant="sale">מבצע</Badge>}
                     <span className={cn(
