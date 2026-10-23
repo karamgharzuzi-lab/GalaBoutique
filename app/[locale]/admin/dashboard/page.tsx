@@ -82,7 +82,7 @@ function DashboardInner() {
   const statusBadge = (status: Order["status"]) => {
     const labels: Record<Order["status"], string> = {
       pending: "ממתין", confirmed: "אושר",
-      shipped: "נשלח", delivered: "נמסר", failed: "נכשל",
+      shipped: "נשלח", delivered: "נמסר", failed: "נכשל", cancelled: "בוטל",
     };
     return <Badge variant={status}>{labels[status]}</Badge>;
   };

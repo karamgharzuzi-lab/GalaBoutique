@@ -1,7 +1,7 @@
 import { type HTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
-type BadgeVariant = "default" | "sale" | "outOfStock" | "pending" | "confirmed" | "shipped" | "delivered" | "failed" | "lowStock";
+type BadgeVariant = "default" | "sale" | "outOfStock" | "pending" | "confirmed" | "shipped" | "delivered" | "failed" | "lowStock" | "cancelled";
 
 interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   variant?: BadgeVariant;
@@ -17,6 +17,7 @@ const variantClasses: Record<BadgeVariant, string> = {
   delivered:  "bg-emerald-100 text-emerald-800",
   failed:     "bg-red-100 text-red-800",
   lowStock:   "bg-orange-100 text-orange-800",
+  cancelled:  "bg-gray-100 text-gray-600 border border-gray-200",
 };
 
 export default function Badge({ variant = "default", className, children, ...props }: BadgeProps) {

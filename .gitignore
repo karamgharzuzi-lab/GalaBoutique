@@ -40,3 +40,7 @@ public/workbox-*.js
 
 # Claude Code worktrees
 .claude/worktrees/
+
+# Local npm cache
+.npm-cache/
+

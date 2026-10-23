@@ -7,7 +7,7 @@ import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ToastProvider, useToast } from "@/components/ui/Toast";
-import { getOrders, updateOrderStatus } from "@/lib/orders";
+import { getOrders, updateOrderStatus, cancelOrder } from "@/lib/orders";
 import type { Order } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +17,7 @@ const STATUS_PROGRESSION: Record<Order["status"], Order["status"] | null> = {
   shipped:   "delivered",
   delivered: null,
   failed:    null,
+  cancelled: null,
 };
 
 const STATUS_LABELS: Record<Order["status"], string> = {
@@ -25,6 +26,7 @@ const STATUS_LABELS: Record<Order["status"], string> = {
   shipped:   "סמן כנמסר",
   delivered: "נמסר",
   failed:    "נכשל",
+  cancelled: "בוטל",
 };
 
 const STATUS_HE: Record<Order["status"], string> = {
@@ -33,6 +35,7 @@ const STATUS_HE: Record<Order["status"], string> = {
   shipped:   "נשלח",
   delivered: "נמסר",
   failed:    "נכשל",
+  cancelled: "בוטל",
 };
 
 function formatDate(ts: Order["createdAt"]): string {
@@ -104,7 +107,7 @@ function OrdersInner() {
     a.click();
   }
 
-  const statusOptions: Array<Order["status"] | "all"> = ["all", "pending", "confirmed", "shipped", "delivered", "failed"];
+  const statusOptions: Array<Order["status"] | "all"> = ["all", "pending", "confirmed", "shipped", "delivered", "failed", "cancelled"];
 
   return (
     <div className="p-5 md:p-8 max-w-5xl mx-auto pb-24 md:pb-8">
@@ -224,6 +227,26 @@ function OrdersInner() {
                           onClick={(e) => { e.stopPropagation(); advanceStatus(order); }}
                         >
                           {STATUS_LABELS[order.status]}
+                        </Button>
+                      )}
+                      {order.status !== "cancelled" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 hover:border-red-300"
+                          loading={updating === order.id}
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            if (confirm("האם אתה בטוח שברצונך לבטל הזמנה זו? ביטול ההזמנה יחזיר את הפריטים למלאי.")) {
+                              setUpdating(order.id);
+                              await cancelOrder(order);
+                              setOrders((prev) => prev.map((o) => o.id === order.id ? { ...o, status: "cancelled" } : o));
+                              setUpdating(null);
+                              toast("הזמנה בוטלה בהצלחה");
+                            }
+                          }}
+                        >
+                          ביטול הזמנה
                         </Button>
                       )}
                       <a

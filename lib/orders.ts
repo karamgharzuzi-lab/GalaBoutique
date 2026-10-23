@@ -15,7 +15,7 @@ import {
   type QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { db } from "./firebase";
-import type { Order, OrderItem, ShippingRegion } from "./types";
+import type { Order, OrderItem, ShippingRegion, ProductVariant } from "./types";
 
 function toOrder(snap: QueryDocumentSnapshot): Order {
   return { id: snap.id, ...(snap.data() as Omit<Order, "id">) };
@@ -111,6 +111,38 @@ export async function deleteOrder(id: string): Promise<void> {
   await deleteDoc(doc(db, "orders", id));
 }
 
+export async function cancelOrder(order: Order): Promise<void> {
+  await runTransaction(db, async (tx) => {
+    // 1. Read all product documents first (all reads must precede writes in a transaction)
+    const productSnapshots = [];
+    for (const item of order.items) {
+      const productRef = doc(db, "products", item.productId);
+      const productSnap = await tx.get(productRef);
+      productSnapshots.push({ ref: productRef, snap: productSnap, item });
+    }
+
+    // 2. Perform all write operations
+    // Write 1: Update order status to "cancelled"
+    const orderRef = doc(db, "orders", order.id);
+    tx.update(orderRef, { status: "cancelled" });
+
+    // Write 2: Restore inventory for each item
+    for (const { ref, snap, item } of productSnapshots) {
+      if (snap.exists()) {
+        const data = snap.data();
+        const variants: ProductVariant[] = data.variants || [];
+        const idx = variants.findIndex(
+          (v) => v.size === item.size && v.color === item.color
+        );
+        if (idx !== -1) {
+          variants[idx] = { ...variants[idx], quantity: variants[idx].quantity + item.qty };
+          tx.update(ref, { variants });
+        }
+      }
+    }
+  });
+}
+
 export async function getTodayStats(): Promise<{ count: number; revenue: number }> {
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
@@ -122,7 +154,21 @@ export async function getTodayStats(): Promise<{ count: number; revenue: number 
   );
   const snap = await getDocs(q);
   const orders = snap.docs.map((d) => d.data() as Omit<Order, "id">);
-  const count = orders.length;
-  const revenue = orders.reduce((sum, o) => sum + (o.total || 0), 0);
+  const activeOrders = orders.filter((o) => o.status !== "cancelled");
+  const count = activeOrders.length;
+  const revenue = activeOrders.reduce((sum, o) => sum + (o.total || 0), 0);
   return { count, revenue };
+}
+
+export async function getOrdersForReport(startDate?: Date, endDate?: Date): Promise<Order[]> {
+  const constraints: Parameters<typeof query>[1][] = [orderBy("createdAt", "desc")];
+  if (startDate) {
+    constraints.push(where("createdAt", ">=", startDate));
+  }
+  if (endDate) {
+    constraints.push(where("createdAt", "<=", endDate));
+  }
+  const q = query(collection(db, "orders"), ...constraints);
+  const snap = await getDocs(q);
+  return snap.docs.map(toOrder);
 }

@@ -51,12 +51,20 @@ const Icon = {
       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
     </svg>
   ),
+  reports: (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="20" x2="18" y2="10" />
+      <line x1="12" y1="20" x2="12" y2="4" />
+      <line x1="6" y1="20" x2="6" y2="14" />
+    </svg>
+  ),
 };
 
 const NAV_ITEMS: Array<{ href: string; label: string; icon: ReactNode }> = [
   { href: "/admin/dashboard",  label: "לוח בקרה", icon: Icon.dash },
   { href: "/admin/products",   label: "מוצרים",   icon: Icon.products },
   { href: "/admin/orders",     label: "הזמנות",   icon: Icon.orders },
+  { href: "/admin/reports",    label: "דוחות",    icon: Icon.reports },
   { href: "/admin/settings",   label: "הגדרות",   icon: Icon.settings },
 ];
 
@@ -117,7 +125,7 @@ export default function AdminLayout({
       <FcmSetup />
       <div className="min-h-screen bg-brand-cream flex">
         {/* Sidebar — desktop */}
-        <aside className="hidden md:flex flex-col w-60 bg-brand-brown text-brand-cream flex-shrink-0">
+        <aside className="hidden md:flex flex-col w-60 bg-brand-brown text-brand-cream flex-shrink-0 print:hidden">
           <div className="px-6 py-6 border-b border-white/10">
             <Link href={`/${locale}`} className="h-display text-xl text-brand-gold tracking-wide">GalaBoutique</Link>
             <p className="eyebrow mt-1 text-white/40">ניהול</p>
@@ -152,15 +160,15 @@ export default function AdminLayout({
         {/* Main content */}
         <div className="flex-1 flex flex-col min-h-screen min-w-0">
           {/* Mobile header */}
-          <header className="md:hidden bg-brand-brown text-brand-cream px-5 h-14 flex items-center justify-between flex-shrink-0">
+          <header className="md:hidden bg-brand-brown text-brand-cream px-5 h-14 flex items-center justify-between flex-shrink-0 print:hidden">
             <span className="h-display text-lg text-brand-gold tracking-wide">GalaBoutique</span>
             <span className="eyebrow text-white/40">ניהול</span>
           </header>
 
-          <main className="flex-1 overflow-y-auto overflow-x-hidden">{children}</main>
+          <main className="flex-1 overflow-y-auto overflow-x-hidden print:overflow-visible print:p-0 print:bg-white">{children}</main>
 
           {/* Mobile bottom nav */}
-          <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-brand-brown border-t border-white/10 z-40 safe-area-pb">
+          <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-brand-brown border-t border-white/10 z-40 safe-area-pb print:hidden">
             <div className="flex">
               {NAV_ITEMS.map((item) => {
                 const href = `/${locale}${item.href}`;

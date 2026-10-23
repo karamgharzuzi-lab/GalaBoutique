@@ -60,6 +60,20 @@ function CartInner() {
   const shippingCost = 0; // Customer is not charged on the website, pays courier directly
   const total = subtotal;
 
+  const currentShippingPrice = subtotal >= (config?.freeShippingThreshold ?? 500)
+    ? 0
+    : region === "north"
+      ? (config?.north ?? 40)
+      : region === "center"
+        ? (config?.center ?? 50)
+        : region === "jish_golan"
+          ? 50
+          : region === "south"
+            ? (config?.south ?? 60)
+            : 0;
+
+  const totalIncludingShipping = total + currentShippingPrice;
+
   function refreshCart() {
     setItems(getCart());
     window.dispatchEvent(new Event("cart-updated"));
@@ -260,6 +274,10 @@ function CartInner() {
         <div className="flex justify-between text-base font-bold text-brand-brown pt-1">
           <span>{t("total")}</span>
           <span className="h-display text-2xl">₪{total.toLocaleString()}</span>
+        </div>
+        <div className="flex justify-between text-xs text-brand-brown/60 pt-0.5">
+          <span>{t("totalIncludingShipping")}</span>
+          <span className="font-semibold">₪{totalIncludingShipping.toLocaleString()}</span>
         </div>
       </div>
 
