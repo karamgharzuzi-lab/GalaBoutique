@@ -1,11 +1,12 @@
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { db, isFirebaseConfigured } from "./firebase";
+import { db } from "./firebase";
 import { DEFAULT_CATEGORIES, type CategoryItem } from "./types";
 
+const CONFIG_DOC = doc(db, "config", "categories");
+
 export async function getCategories(): Promise<CategoryItem[]> {
-  if (!isFirebaseConfigured) return DEFAULT_CATEGORIES;
   try {
-    const snap = await getDoc(doc(db, "config", "categories"));
+    const snap = await getDoc(CONFIG_DOC);
     if (snap.exists()) {
       const data = snap.data() as { items?: CategoryItem[] };
       if (Array.isArray(data.items)) {
@@ -19,8 +20,7 @@ export async function getCategories(): Promise<CategoryItem[]> {
 }
 
 export async function saveCategories(items: CategoryItem[]): Promise<void> {
-  if (!isFirebaseConfigured) return;
-  await setDoc(doc(db, "config", "categories"), { items });
+  await setDoc(CONFIG_DOC, { items });
 }
 
 export function createCategoryId(label: string, existingIds: string[]): string {

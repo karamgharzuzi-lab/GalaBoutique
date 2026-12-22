@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import { Inter, Heebo, Cormorant_Garamond } from "next/font/google";
 import { notFound } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
@@ -14,7 +14,6 @@ const inter = Inter({
 
 const heebo = Heebo({
   subsets: ["hebrew", "latin"],
-  weight: ["400", "500", "600", "700", "800", "900"],
   variable: "--font-heebo",
   display: "swap",
 });
@@ -28,12 +27,9 @@ const cormorant = Cormorant_Garamond({
 
 export const metadata: Metadata = {
   title: "GalaBoutique — Luxury Fashion",
-  description: "GalaBoutique — 12 Signature Colourways & Luxury Fashion Collection.",
+  description: "Exclusive fashion boutique — Dresses, Tops, Jackets, Coats & Accessories",
   manifest: "/manifest.json",
-};
-
-export const viewport: Viewport = {
-  themeColor: "#EC8961",
+  themeColor: "#3B1F0F",
 };
 
 export default async function LocaleLayout({
@@ -58,7 +54,7 @@ export default async function LocaleLayout({
       dir={isRTL ? "rtl" : "ltr"}
       className={`${inter.variable} ${heebo.variable} ${cormorant.variable}`}
     >
-      <body className="gala-body antialiased min-h-screen">
+      <body className={`font-sans antialiased bg-brand-cream text-brand-brown min-h-screen`}>
         <NextIntlClientProvider messages={messages}>
           {children}
         </NextIntlClientProvider>

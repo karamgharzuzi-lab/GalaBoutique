@@ -11,24 +11,14 @@ const firebaseConfig = {
   appId:             process.env.NEXT_PUBLIC_FIREBASE_APP_ID      ?? "",
 };
 
-export const isFirebaseConfigured = Boolean(
-  firebaseConfig.apiKey && firebaseConfig.projectId
-);
-
 let app: FirebaseApp;
 let db: Firestore;
 let auth: Auth;
 
 try {
-  if (isFirebaseConfigured) {
-    app  = getApps().length ? getApp() : initializeApp(firebaseConfig);
-    db   = getFirestore(app);
-    auth = getAuth(app);
-  } else {
-    app  = {} as FirebaseApp;
-    db   = {} as Firestore;
-    auth = {} as Auth;
-  }
+  app  = getApps().length ? getApp() : initializeApp(firebaseConfig);
+  db   = getFirestore(app);
+  auth = getAuth(app);
 } catch {
   app  = {} as FirebaseApp;
   db   = {} as Firestore;

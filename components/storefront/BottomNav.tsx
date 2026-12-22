@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { getCartCount } from "@/lib/cart";
+import { cn } from "@/lib/utils";
 
 interface BottomNavProps {
   locale: string;
@@ -28,18 +29,36 @@ export default function BottomNav({ locale }: BottomNavProps) {
     {
       href: base,
       label: t("home"),
-      keyChar: "A",
+      icon: (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" strokeWidth="1.5" stroke="currentColor">
+          <path d="M3 12L12 3l9 9" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M9 21V12h6v9" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M3 12v9h18V12" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ),
     },
     {
       href: `${base}/shop`,
       label: t("shop"),
-      keyChar: "X",
+      icon: (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" strokeWidth="1.5" stroke="currentColor">
+          <path d="M6 2 3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" strokeLinecap="round" strokeLinejoin="round" />
+          <line x1="3" y1="6" x2="21" y2="6" strokeLinecap="round" />
+          <path d="M16 10a4 4 0 01-8 0" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ),
     },
     {
       href: `${base}/cart`,
       label: t("cart"),
-      keyChar: "B",
       badge: cartCount,
+      icon: (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" strokeWidth="1.5" stroke="currentColor">
+          <circle cx="9" cy="21" r="1" />
+          <circle cx="20" cy="21" r="1" />
+          <path d="M1 1h4l2.68 13.39a2 2 0 001.99 1.61h9.72a2 2 0 001.99-1.61L23 6H6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ),
     },
   ];
 
@@ -49,46 +68,32 @@ export default function BottomNav({ locale }: BottomNavProps) {
   };
 
   return (
-    <nav
-      className="fixed bottom-0 left-0 right-0 z-40 md:hidden backdrop-blur-md safe-area-pb"
-      style={{
-        background: "color-mix(in srgb, var(--bgB) 88%, #ffffff)",
-        borderTop: "1px solid color-mix(in srgb, var(--ink) 12%, transparent)",
-      }}
-    >
-      <div className="flex items-center justify-around h-16 px-3">
+    <nav className="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-brand-cream/95 backdrop-blur-md border-t border-brand-cream-dark safe-area-pb">
+      <div className="hairline-gold" />
+      <div className="flex items-stretch justify-around h-16">
         {links.map((link) => {
           const active = isActive(link.href);
           return (
             <Link
               key={link.href}
               href={link.href}
-              className="relative flex items-center gap-2 px-3.5 py-2 rounded-full transition-transform active:scale-95"
-              style={
-                active
-                  ? {
-                      background: "var(--esp)",
-                      color: "var(--gold)",
-                      boxShadow: "0 2.5px 0 color-mix(in srgb, var(--tip) 60%, transparent)",
-                    }
-                  : { color: "var(--ink)" }
-              }
+              className={cn(
+                "relative flex-1 flex flex-col items-center justify-center gap-1 transition-colors tap-soft",
+                active ? "text-brand-brown" : "text-brand-brown/40"
+              )}
             >
-              <span
-                className="relative w-6 h-6 rounded-full bg-white text-[11px] font-black flex items-center justify-center"
-                style={{ color: "var(--keyInk)" }}
-              >
-                {link.keyChar}
+              {active && (
+                <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-[2px] bg-brand-gold rounded-full" />
+              )}
+              <span className="relative">
+                {link.icon}
                 {link.badge ? (
-                  <span
-                    className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 text-white text-[9px] font-black rounded-full flex items-center justify-center"
-                    style={{ background: "var(--burnt)" }}
-                  >
+                  <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 bg-brand-gold text-brand-brown text-[10px] font-bold rounded-full flex items-center justify-center">
                     {link.badge > 9 ? "9+" : link.badge}
                   </span>
                 ) : null}
               </span>
-              <span className="text-xs font-extrabold uppercase tracking-wide">{link.label}</span>
+              <span className="text-[10px] font-semibold tracking-wide uppercase">{link.label}</span>
             </Link>
           );
         })}

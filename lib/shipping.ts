@@ -1,5 +1,5 @@
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { db, isFirebaseConfigured } from "./firebase";
+import { db } from "./firebase";
 
 export type ShippingRegion = "north" | "center" | "south" | "jish_golan";
 
@@ -18,7 +18,6 @@ const DEFAULT_CONFIG: ShippingConfig = {
 };
 
 export async function getShippingConfig(): Promise<ShippingConfig> {
-  if (!isFirebaseConfigured) return DEFAULT_CONFIG;
   try {
     const snap = await getDoc(doc(db, "config", "shipping"));
     if (snap.exists()) {

@@ -14,7 +14,7 @@ import {
   runTransaction,
   type QueryDocumentSnapshot,
 } from "firebase/firestore";
-import { db, isFirebaseConfigured } from "./firebase";
+import { db } from "./firebase";
 import type { Order, OrderItem, ShippingRegion, ProductVariant } from "./types";
 
 function toOrder(snap: QueryDocumentSnapshot): Order {
@@ -98,7 +98,6 @@ export async function getOrders(opts: {
 }
 
 export async function getOrderById(id: string): Promise<Order | null> {
-  if (!isFirebaseConfigured) return null;
   const snap = await getDoc(doc(db, "orders", id));
   if (!snap.exists()) return null;
   return { id: snap.id, ...(snap.data() as Omit<Order, "id">) };
