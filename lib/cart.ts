@@ -11,6 +11,7 @@ export interface CartItem {
 }
 
 const CART_KEY = "gala_cart";
+const WISHLIST_KEY = "gala_wishlist";
 const REGION_KEY = "gala_shipping_region";
 const LOCALE_KEY = "gala_locale";
 
@@ -116,4 +117,37 @@ export function setLocale(locale: string): void {
   const ls = safeLocalStorage();
   if (!ls) return;
   ls.setItem(LOCALE_KEY, locale);
+}
+
+export function getWishlist(): string[] {
+  const ls = safeLocalStorage();
+  if (!ls) return [];
+  try {
+    const parsed = JSON.parse(ls.getItem(WISHLIST_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function toggleWishlist(productId: string): { list: string[]; added: boolean } {
+  const list = getWishlist();
+  const idx = list.indexOf(productId);
+  let added = false;
+  if (idx >= 0) {
+    list.splice(idx, 1);
+  } else {
+    list.push(productId);
+    added = true;
+  }
+  const ls = safeLocalStorage();
+  if (ls) {
+    ls.setItem(WISHLIST_KEY, JSON.stringify(list));
+    window.dispatchEvent(new Event("wishlist-updated"));
+  }
+  return { list, added };
+}
+
+export function isWishlisted(productId: string): boolean {
+  return getWishlist().includes(productId);
 }

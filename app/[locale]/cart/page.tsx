@@ -10,24 +10,28 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import StorefrontLayout from "@/components/storefront/StorefrontLayout";
 import { ToastProvider, useToast } from "@/components/ui/Toast";
-import Button from "@/components/ui/Button";
+import { ShippingCubeIcon, TruckIcon } from "@/components/storefront/HexIcon";
 import {
-  getCart, updateCartItemQty, removeFromCart, clearCart,
-  getShippingRegion, setShippingRegion, type CartItem,
+  getCart,
+  updateCartItemQty,
+  removeFromCart,
+  clearCart,
+  getShippingRegion,
+  setShippingRegion,
+  type CartItem,
 } from "@/lib/cart";
 import { getShippingConfig } from "@/lib/shipping";
 import { submitOrder } from "@/lib/orders";
 import type { ShippingConfig, ShippingRegion } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 const REGIONS: ShippingRegion[] = ["north", "center", "jish_golan", "south"];
 
 const schema = (t: (k: string) => string) =>
   z.object({
-    name:    z.string().min(1, t("required")),
-    phone:   z.string().regex(/^(\+972|0)(5[0-9])[0-9]{7}$/, t("invalidPhone")),
+    name: z.string().min(1, t("required")),
+    phone: z.string().regex(/^(\+972|0)(5[0-9])[0-9]{7}$/, t("invalidPhone")),
     address: z.string().min(1, t("required")),
-    notes:   z.string().optional(),
+    notes: z.string().optional(),
   });
 
 type FormValues = { name: string; phone: string; address: string; notes?: string };
@@ -36,6 +40,7 @@ function CartInner() {
   const t = useTranslations("cart");
   const tShip = useTranslations("shipping");
   const tCommon = useTranslations("common");
+  const tHome = useTranslations("home");
   const locale = useLocale() as "en" | "he";
   const router = useRouter();
   const { toast } = useToast();
@@ -46,7 +51,11 @@ function CartInner() {
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const { register, handleSubmit, formState: { errors } } = useForm<FormValues>({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<FormValues>({
     resolver: zodResolver(schema((k) => t(k as Parameters<typeof t>[0]))),
   });
 
@@ -56,23 +65,27 @@ function CartInner() {
     getShippingConfig().then(setConfig);
   }, []);
 
+  const threshold = config?.freeShippingThreshold ?? 500;
   const subtotal = items.reduce((s, i) => s + i.unitPrice * i.qty, 0);
-  const shippingCost = 0; // Customer is not charged on the website, pays courier directly
+  const shippingCost = 0; // Cash-to-courier on delivery
   const total = subtotal;
 
-  const currentShippingPrice = subtotal >= (config?.freeShippingThreshold ?? 500)
-    ? 0
-    : region === "north"
-      ? (config?.north ?? 40)
-      : region === "center"
-        ? (config?.center ?? 50)
-        : region === "jish_golan"
-          ? 50
-          : region === "south"
-            ? (config?.south ?? 60)
-            : 0;
+  const currentShippingPrice =
+    subtotal >= threshold
+      ? 0
+      : region === "north"
+        ? config?.north ?? 40
+        : region === "center"
+          ? config?.center ?? 50
+          : region === "jish_golan"
+            ? 50
+            : region === "south"
+              ? config?.south ?? 60
+              : 0;
 
   const totalIncludingShipping = total + currentShippingPrice;
+  const shipPct = Math.min(100, Math.max(12, (subtotal / threshold) * 100));
+  const shipsFree = subtotal >= threshold;
 
   function refreshCart() {
     setItems(getCart());
@@ -111,7 +124,12 @@ function CartInner() {
     }));
 
     const { orderId, error } = await submitOrder({
-      customer: { name: values.name, phone: values.phone, address: values.address, notes: values.notes || "" },
+      customer: {
+        name: values.name,
+        phone: values.phone,
+        address: values.address,
+        notes: values.notes || "",
+      },
       items: orderItems,
       shippingRegion: region,
       shippingCost,
@@ -125,10 +143,7 @@ function CartInner() {
     if (error) {
       if (error.startsWith("STOCK_ERROR:")) {
         const [, name, size] = error.split(":");
-        toast(
-          t("stockError").replace("{name}", name).replace("{size}", size),
-          "error"
-        );
+        toast(t("stockError").replace("{name}", name).replace("{size}", size), "error");
       } else {
         toast(tCommon("error"), "error");
       }
@@ -141,192 +156,301 @@ function CartInner() {
   }
 
   const regionLabels: Record<ShippingRegion, string> = {
-    north:  tShip("northPrice"),
+    north: tShip("northPrice"),
     center: tShip("centerPrice"),
     jish_golan: tShip("jishGolanPrice"),
-    south:  tShip("southPrice"),
+    south: tShip("southPrice"),
   };
 
   if (items.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-5 px-4 text-center">
-        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" className="text-brand-cream-dark">
-          <circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" />
-          <path d="M1 1h4l2.68 13.39a2 2 0 001.99 1.61h9.72a2 2 0 001.99-1.61L23 6H6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <h1 className="h-display text-3xl text-brand-brown">{t("empty")}</h1>
-        <p className="text-sm text-brand-brown/60 max-w-xs">{t("emptyDesc")}</p>
-        <Link href={`/${locale}/shop`}>
-          <Button>{t("continueShopping")}</Button>
-        </Link>
+      <div className="max-w-xl mx-auto px-4 pt-14 pb-24">
+        <div className="gala-surface rounded-[2rem] p-10 text-center flex flex-col items-center gap-4">
+          <div className="w-16 h-16">
+            <ShippingCubeIcon className="w-full h-full" />
+          </div>
+          <h1 className="text-3xl font-black tracking-tight">{t("empty")}</h1>
+          <p className="text-sm max-w-xs" style={{ color: "var(--sub)" }}>
+            {t("emptyDesc")}
+          </p>
+          <div className="flex gap-3 mt-2">
+            <Link
+              href={`/${locale}`}
+              className="gala-pill-esp px-6 py-3 rounded-full text-xs font-extrabold uppercase tracking-wider"
+            >
+              {locale === "he" ? "תצוגת 12 צבעים" : "Explore Stage"}
+            </Link>
+            <Link
+              href={`/${locale}/shop`}
+              className="gala-key-circle px-6 py-3 rounded-full text-xs font-extrabold uppercase tracking-wider"
+            >
+              {t("continueShopping")}
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-5 pt-6 pb-32">
-      <p className="eyebrow mb-1">{t("title")}</p>
-      <h1 className="h-display text-3xl text-brand-brown mb-6">Your Bag</h1>
-
-      {/* Shipping Rates Info Note */}
-      <div className="mb-6 bg-brand-cream-dark/20 border border-brand-cream-dark rounded-xl p-4 text-xs text-brand-brown/80 space-y-2">
-        <p className="font-semibold text-[11px] tracking-wide uppercase text-brand-gold">
-          {locale === "he" ? "הערה לגבי משלוח" : "Shipping Information"}
-        </p>
-        <p className="leading-relaxed">
-          {tShip("shippingNote")}
-        </p>
-        <ul className="list-disc list-inside space-y-1 font-medium text-brand-brown mt-1">
-          <li>{tShip("northPrice")}</li>
-          <li>{tShip("jishGolanPrice")}</li>
-          <li>{tShip("centerPrice")}</li>
-          <li>{tShip("southPrice")}</li>
-        </ul>
+    <div className="max-w-3xl mx-auto px-4 md:px-6 pt-8 pb-24">
+      <div className="flex items-end justify-between mb-6">
+        <div>
+          <p className="eyebrow mb-1">{t("title")}</p>
+          <h1 className="text-4xl font-black tracking-tight leading-none" style={{ color: "var(--pale)" }}>
+            {locale === "he" ? "הסל שלך" : "YOUR BAG"}
+          </h1>
+        </div>
+        <Link
+          href={`/${locale}/shop`}
+          className="gala-key-circle px-4 h-9 rounded-full inline-flex items-center text-xs font-extrabold"
+        >
+          + {t("continueShopping")}
+        </Link>
       </div>
 
-      {/* Cart items */}
-      <div className="space-y-3 mb-8">
+      {/* Aero Drift Free Shipping Progress Bar */}
+      <div className="gala-surface rounded-2xl p-4 mb-6 flex flex-wrap items-center gap-3">
+        <div className="w-11 h-12 flex-shrink-0">
+          <ShippingCubeIcon className="w-full h-full" />
+        </div>
+        <div className="flex-1 min-w-[200px]">
+          <div className="relative h-9 rounded-full bg-white p-1 overflow-hidden shadow-sm">
+            <div
+              className="relative h-full rounded-full transition-all duration-700 overflow-hidden"
+              style={{ width: `${shipPct}%`, background: "var(--esp)" }}
+            >
+              <span className="absolute right-0 inset-y-0 w-4 rounded-r-full" style={{ background: "var(--tip)" }} />
+            </div>
+            <span
+              dir="ltr"
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-black px-2 py-0.5 rounded-full"
+              style={{
+                color: "#ffffff",
+                background: "color-mix(in srgb, var(--esp) 84%, transparent)",
+              }}
+            >
+              ₪{subtotal} / <span style={{ color: "var(--gold)" }}>₪{threshold}</span>
+            </span>
+          </div>
+        </div>
+        <span className="inline-flex items-center gap-1.5 text-sm font-extrabold">
+          <TruckIcon className="w-5 h-5" />
+          {shipsFree ? tHome("youShipFree") : tHome("freeShipping")}
+        </span>
+      </div>
+
+      {/* Shipping Rates Info Note */}
+      <div className="gala-surface rounded-2xl p-4 mb-6 text-xs space-y-2">
+        <p className="font-extrabold text-[11px] tracking-widest uppercase" style={{ color: "var(--sub)" }}>
+          {locale === "he" ? "הערה לגבי משלוח" : "Shipping Information"}
+        </p>
+        <p className="leading-relaxed opacity-85">{tShip("shippingNote")}</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 font-bold">
+          <span>• {tShip("northPrice")}</span>
+          <span>• {tShip("jishGolanPrice")}</span>
+          <span>• {tShip("centerPrice")}</span>
+          <span>• {tShip("southPrice")}</span>
+        </div>
+      </div>
+
+      {/* Cart Items */}
+      <div className="space-y-3 mb-7">
         {items.map((item) => (
-          <div key={`${item.productId}-${item.size}-${item.color}`} className="bg-white border border-brand-cream-dark rounded-xl p-3 flex gap-3">
-            {/* Thumbnail */}
-            <div className="w-20 h-20 flex-shrink-0 rounded-md overflow-hidden bg-brand-cream-dark/30">
-              <SafeImage src={item.imageUrl} alt={locale === "he" ? item.nameHe : item.nameEn} width={80} height={80} className="object-cover w-full h-full" />
+          <div
+            key={`${item.productId}-${item.size}-${item.color}`}
+            className="gala-surface rounded-2xl p-3.5 flex gap-4 items-center"
+          >
+            <div
+              className="w-20 h-24 flex-shrink-0 rounded-xl overflow-hidden flex items-center justify-center p-1.5"
+              style={{ background: "var(--disc)" }}
+            >
+              {item.imageUrl.startsWith("/images/collection/") ? (
+                <img
+                  src={item.imageUrl}
+                  alt={locale === "he" ? item.nameHe : item.nameEn}
+                  className="h-full w-auto object-contain"
+                />
+              ) : (
+                <SafeImage
+                  src={item.imageUrl}
+                  alt={locale === "he" ? item.nameHe : item.nameEn}
+                  width={80}
+                  height={96}
+                  className="object-cover w-full h-full"
+                />
+              )}
             </div>
 
-            {/* Details */}
             <div className="flex-1 min-w-0">
-              <p className="font-medium text-brand-brown text-sm leading-snug line-clamp-2">
+              <p className="font-black text-base leading-snug truncate">
                 {locale === "he" ? item.nameHe : item.nameEn}
               </p>
               <div className="flex items-center gap-2 mt-1.5">
-                <span className="text-[11px] uppercase tracking-wide text-brand-brown/60">{item.size}</span>
-                <span className="w-3 h-3 rounded-full ring-1 ring-brand-brown/15" style={{ backgroundColor: item.colorHex }} />
-                <span className="text-[11px] text-brand-brown/60">{item.color}</span>
+                <span className="px-2 py-0.5 rounded-md bg-white text-[11px] font-black uppercase" style={{ color: "var(--keyInk)" }}>
+                  {item.size}
+                </span>
+                <span
+                  className="w-3.5 h-3.5 rounded-full border-2 border-white shadow-sm"
+                  style={{ backgroundColor: item.colorHex }}
+                />
+                <span className="text-xs font-bold opacity-75">{item.color}</span>
               </div>
-              <div className="flex items-center justify-between mt-2">
-                <p className="text-sm font-semibold text-brand-brown">
-                  ₪{(item.unitPrice * item.qty).toLocaleString()}
-                </p>
-                <div className="inline-flex items-center border border-brand-brown/15 rounded-full">
+              <div className="flex items-center justify-between mt-3">
+                <p className="text-base font-black">₪{(item.unitPrice * item.qty).toLocaleString()}</p>
+                <div className="inline-flex items-center bg-white rounded-full p-0.5 shadow-sm" style={{ color: "var(--keyInk)" }}>
                   <button
+                    type="button"
                     onClick={() => changeQty(item, -1)}
                     disabled={item.qty <= 1}
                     aria-label="Decrease"
-                    className="w-7 h-7 text-brand-brown text-base disabled:opacity-30 hover:bg-brand-brown/5 transition-colors flex items-center justify-center rounded-full"
-                  >−</button>
-                  <span className="text-xs font-semibold text-brand-brown w-5 text-center">{item.qty}</span>
+                    className="w-7 h-7 font-black disabled:opacity-30 rounded-full hover:bg-black/5"
+                  >
+                    −
+                  </button>
+                  <span className="text-xs font-black w-6 text-center">{item.qty}</span>
                   <button
+                    type="button"
                     onClick={() => changeQty(item, 1)}
                     disabled={item.qty >= 10}
                     aria-label="Increase"
-                    className="w-7 h-7 text-brand-brown text-base disabled:opacity-30 hover:bg-brand-brown/5 transition-colors flex items-center justify-center rounded-full"
-                  >+</button>
+                    className="w-7 h-7 font-black disabled:opacity-30 rounded-full hover:bg-black/5"
+                  >
+                    +
+                  </button>
                 </div>
               </div>
             </div>
 
-            {/* Remove */}
             <button
+              type="button"
               onClick={() => remove(item)}
-              className="self-start text-brand-brown/30 hover:text-red-500 transition-colors p-1"
+              className="self-start gala-key-circle w-8 h-8 rounded-full text-xs font-black flex items-center justify-center"
               aria-label={t("remove")}
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" /><path d="M10 11v6M14 11v6" />
-              </svg>
+              ✕
             </button>
           </div>
         ))}
       </div>
 
-      {/* Shipping region */}
+      {/* Region selector */}
       <div className="mb-6">
         <p className="eyebrow mb-3">{t("shipping")}</p>
-        <div className="grid grid-cols-2 gap-2">
-          {REGIONS.map((r) => (
-            <button
-              key={r}
-              onClick={() => changeRegion(r)}
-              className={cn(
-                "py-2.5 px-2 rounded-md border text-xs font-medium text-center transition-all tap-soft",
-                region === r
-                  ? "border-brand-brown bg-brand-brown text-brand-cream"
-                  : "border-brand-brown/20 text-brand-brown hover:border-brand-brown/50"
-              )}
-            >
-              {regionLabels[r]}
-            </button>
-          ))}
+        <div className="grid grid-cols-2 gap-2.5">
+          {REGIONS.map((r) => {
+            const active = region === r;
+            return (
+              <button
+                key={r}
+                type="button"
+                onClick={() => changeRegion(r)}
+                className="py-3 px-3 rounded-2xl text-xs font-extrabold text-center transition-transform hover:scale-[1.01]"
+                style={
+                  active
+                    ? {
+                        background: "var(--esp)",
+                        color: "var(--gold)",
+                        boxShadow: "0 3px 0 color-mix(in srgb, var(--tip) 60%, transparent)",
+                      }
+                    : {
+                        background: "color-mix(in srgb, #ffffff 82%, transparent)",
+                        color: "var(--keyInk)",
+                      }
+                }
+              >
+                {regionLabels[r]}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Summary */}
-      <div className="bg-white border border-brand-cream-dark rounded-xl p-4 mb-6 space-y-2">
-        <div className="flex justify-between text-sm text-brand-brown/70">
+      <div className="gala-surface rounded-3xl p-5 mb-6 space-y-2.5">
+        <div className="flex justify-between text-sm font-semibold opacity-80">
           <span>{t("subtotal")}</span>
           <span>₪{subtotal.toLocaleString()}</span>
         </div>
-        <div className="flex justify-between text-sm text-brand-brown/70">
+        <div className="flex justify-between text-sm font-semibold opacity-80">
           <span>{t("shipping")}</span>
-          <span className="text-brand-gold font-medium">{tShip("payToCourier")}</span>
+          <span className="font-extrabold">
+            {shipsFree ? tCommon("freeShipping") : tShip("payToCourier")}
+          </span>
         </div>
         <div className="hairline" />
-        <div className="flex justify-between text-base font-bold text-brand-brown pt-1">
-          <span>{t("total")}</span>
-          <span className="h-display text-2xl">₪{total.toLocaleString()}</span>
+        <div className="flex justify-between items-baseline pt-1">
+          <span className="text-base font-black">{t("total")}</span>
+          <span className="text-3xl font-black">₪{total.toLocaleString()}</span>
         </div>
-        <div className="flex justify-between text-xs text-brand-brown/60 pt-0.5">
+        <div className="flex justify-between text-xs font-semibold opacity-70">
           <span>{t("totalIncludingShipping")}</span>
-          <span className="font-semibold">₪{totalIncludingShipping.toLocaleString()}</span>
+          <span>₪{totalIncludingShipping.toLocaleString()}</span>
         </div>
       </div>
 
-      {/* Order form */}
+      {/* Order Form */}
       {!showForm ? (
-        <Button fullWidth size="lg" onClick={() => setShowForm(true)}>
-          {t("confirmOrder")}
-        </Button>
+        <button
+          type="button"
+          onClick={() => setShowForm(true)}
+          className="gala-pill-esp w-full h-14 rounded-2xl font-black text-sm tracking-wide flex items-center justify-center gap-3"
+        >
+          <span className="w-7 h-7 rounded-full bg-white text-xs font-black flex items-center justify-center" style={{ color: "var(--keyInk)" }}>
+            B
+          </span>
+          <span>{t("confirmOrder")}</span>
+        </button>
       ) : (
-        <form onSubmit={handleSubmit(onSubmit)} className="bg-white border border-brand-cream-dark rounded-xl p-5 space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} className="gala-surface rounded-3xl p-6 space-y-4">
           <div>
             <p className="eyebrow mb-1">{t("orderForm")}</p>
-            <h2 className="h-display text-xl text-brand-brown">Delivery Details</h2>
+            <h2 className="text-2xl font-black">{locale === "he" ? "פרטי משלוח" : "Delivery Details"}</h2>
           </div>
 
           {[
-            { key: "name",    label: t("fullName"),  type: "text",  hint: "" },
-            { key: "phone",   label: t("phone"),     type: "tel",   hint: t("phoneHint") },
-            { key: "address", label: t("address"),   type: "text",  hint: "" },
+            { key: "name", label: t("fullName"), type: "text", hint: "" },
+            { key: "phone", label: t("phone"), type: "tel", hint: t("phoneHint") },
+            { key: "address", label: t("address"), type: "text", hint: "" },
           ].map(({ key, label, type, hint }) => (
             <div key={key}>
-              <label className="block text-xs font-semibold tracking-wide uppercase text-brand-brown/70 mb-1.5">{label}</label>
+              <label className="block text-xs font-extrabold tracking-wider uppercase mb-1.5 opacity-80">
+                {label}
+              </label>
               <input
                 type={type}
                 {...register(key as keyof FormValues)}
-                className={cn(
-                  "w-full border rounded-md px-3 py-3 text-sm text-brand-brown bg-brand-cream focus:outline-none focus:ring-1 focus:ring-brand-gold focus:border-brand-gold",
-                  errors[key as keyof FormValues] ? "border-red-400" : "border-brand-cream-dark"
-                )}
+                className="w-full rounded-xl px-4 py-3 text-sm font-semibold bg-white border border-black/10 focus:outline-none focus:ring-2"
+                style={{ color: "var(--keyInk)" }}
               />
-              {hint && <p className="text-xs text-brand-brown/50 mt-1">{hint}</p>}
+              {hint && <p className="text-xs opacity-65 mt-1">{hint}</p>}
               {errors[key as keyof FormValues] && (
-                <p className="text-xs text-red-500 mt-1">{errors[key as keyof FormValues]?.message}</p>
+                <p className="text-xs font-bold text-red-600 mt-1">
+                  {errors[key as keyof FormValues]?.message}
+                </p>
               )}
             </div>
           ))}
 
           <div>
-            <label className="block text-xs font-semibold tracking-wide uppercase text-brand-brown/70 mb-1.5">{t("notes")}</label>
+            <label className="block text-xs font-extrabold tracking-wider uppercase mb-1.5 opacity-80">
+              {t("notes")}
+            </label>
             <textarea
               {...register("notes")}
               rows={2}
-              className="w-full border border-brand-cream-dark rounded-md px-3 py-2.5 text-sm text-brand-brown bg-brand-cream focus:outline-none focus:ring-1 focus:ring-brand-gold focus:border-brand-gold resize-none"
+              className="w-full rounded-xl px-4 py-3 text-sm font-semibold bg-white border border-black/10 focus:outline-none focus:ring-2 resize-none"
+              style={{ color: "var(--keyInk)" }}
             />
           </div>
 
-          <Button type="submit" fullWidth size="lg" loading={submitting}>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="gala-pill-esp w-full h-14 rounded-2xl font-black text-sm tracking-wide disabled:opacity-50"
+          >
             {submitting ? t("submitting") : t("submitOrder")}
-          </Button>
+          </button>
         </form>
       )}
     </div>
