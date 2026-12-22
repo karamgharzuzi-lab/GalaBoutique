@@ -38,8 +38,8 @@
     "bestSellers": "הנמכרים ביותר",
     "viewAll": "הצג הכל",
     "brandTitle": "בוטיק גאלה",
-    "memberPoints": "נקודות מועדון",
-    "rankGold": "GOLD",
+    "brandSub": "אופנה יוקרתית",
+    "seasonBadge": "2026",
     "select": "בחירה",
     "sizeGuide": "מדריך מידות",
     "wishlist": "מועדפים",
@@ -52,7 +52,7 @@
     "viewDetails": "פרטי הפריט",
     "chooseSize": "בחירת מידה",
     "savedPieces": "המועדפים שלך",
-    "wishlistEmpty": "לחצי על Y בכל דגם כדי לשמור אותו כאן.",
+    "wishlistEmpty": "לחצי על הלב בכל דגם כדי לשמור אותו כאן.",
     "remove": "הסרה"
   },
   "categories": {

@@ -45,7 +45,7 @@ export default function OrderConfirmPage() {
           </HexBadge>
         </div>
 
-        <p className="eyebrow mb-2">Confirmation</p>
+        <p className="eyebrow mb-2">{locale === "he" ? "אישור הזמנה" : "Confirmation"}</p>
         <h1 className="text-4xl font-black tracking-tight mb-2">{t("title")}</h1>
         <p className="text-sm font-semibold opacity-80 mb-6">{t("subtitle")}</p>
 
@@ -93,7 +93,7 @@ export default function OrderConfirmPage() {
               </span>
             </div>
             <div className="flex justify-between items-baseline text-base font-black">
-              <span>Total</span>
+              <span>{locale === "he" ? "סה״כ" : "Total"}</span>
               <span className="text-2xl">₪{order.total.toLocaleString()}</span>
             </div>
           </div>

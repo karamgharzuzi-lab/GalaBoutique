@@ -113,7 +113,7 @@ export default function ShopPage() {
               className="gala-key-circle px-4 h-9 rounded-full inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide"
             >
               <span>←</span>
-              <span>{locale === "he" ? "תצוגת במה" : "3D Stage"}</span>
+              <span>{locale === "he" ? "תצוגת קולקציה" : "Lookbook"}</span>
             </Link>
             <button
               type="button"
@@ -126,7 +126,7 @@ export default function ShopPage() {
         </div>
 
         {/* 12 Colourway Theme Strip */}
-        <div className="gala-surface rounded-2xl p-3 pe-5 mb-6 flex items-center gap-2 overflow-x-auto scrollbar-hide">
+        <div className="gala-surface rounded-2xl p-3 mb-6 flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] px-2 flex-shrink-0" style={{ color: "var(--sub)" }}>
             {locale === "he" ? "פלטות צבע" : "Colourways"}
           </span>

@@ -178,7 +178,7 @@ function CartInner() {
               href={`/${locale}`}
               className="gala-pill-esp px-6 py-3 rounded-full text-xs font-extrabold uppercase tracking-wider"
             >
-              {locale === "he" ? "תצוגת 12 צבעים" : "Explore Stage"}
+              {locale === "he" ? "תצוגת הקולקציה" : "Explore Lookbook"}
             </Link>
             <Link
               href={`/${locale}/shop`}
@@ -396,8 +396,10 @@ function CartInner() {
           onClick={() => setShowForm(true)}
           className="gala-pill-esp w-full h-14 rounded-2xl font-black text-sm tracking-wide flex items-center justify-center gap-3"
         >
-          <span className="w-7 h-7 rounded-full bg-white text-xs font-black flex items-center justify-center" style={{ color: "var(--keyInk)" }}>
-            B
+          <span className="w-7 h-7 rounded-full bg-white flex items-center justify-center" style={{ color: "var(--keyInk)" }} aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
           </span>
           <span>{t("confirmOrder")}</span>
         </button>

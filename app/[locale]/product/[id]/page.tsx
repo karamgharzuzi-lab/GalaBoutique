@@ -359,7 +359,7 @@ function ProductDetailInner({ id, locale }: { id: string; locale: "en" | "he" })
               </div>
             )}
 
-            {/* Console Action Row (B Add to Bag + Y Wishlist) */}
+            {/* Action Row (Add to Bag + Wishlist) */}
             <div className="flex gap-3">
               <button
                 type="button"
@@ -367,8 +367,12 @@ function ProductDetailInner({ id, locale }: { id: string; locale: "en" | "he" })
                 onClick={handleAddToCart}
                 className="gala-pill-esp flex-1 h-14 rounded-2xl px-5 font-black text-sm tracking-wide flex items-center justify-center gap-3 transition-transform active:scale-95 disabled:opacity-45"
               >
-                <span className="w-7 h-7 rounded-full bg-white text-xs font-black flex items-center justify-center" style={{ color: "var(--keyInk)" }}>
-                  B
+                <span className="w-7 h-7 rounded-full bg-white flex items-center justify-center" style={{ color: "var(--keyInk)" }} aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                    <line x1="3" y1="6" x2="21" y2="6" />
+                    <path d="M16 10a4 4 0 0 1-8 0" />
+                  </svg>
                 </span>
                 <span>
                   {isOutOfStock ? tCommon("outOfStock") : `${tHome("addToBag")} · ₪${lineTotal.toLocaleString()}`}
@@ -378,11 +382,12 @@ function ProductDetailInner({ id, locale }: { id: string; locale: "en" | "he" })
               <button
                 type="button"
                 onClick={handleWishlist}
-                className="gala-key-circle h-14 px-4 rounded-2xl font-extrabold text-sm inline-flex items-center gap-2"
+                className="gala-key-circle h-14 w-14 rounded-2xl inline-flex items-center justify-center"
                 aria-label={tHome("wishlist")}
               >
-                <span className="font-black">Y</span>
-                <span>{saved ? "♥" : "♡"}</span>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill={saved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                </svg>
               </button>
             </div>
           </div>

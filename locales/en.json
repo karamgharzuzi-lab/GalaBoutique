@@ -38,8 +38,8 @@
     "bestSellers": "Best Sellers",
     "viewAll": "View All",
     "brandTitle": "BOUTIQUE",
-    "memberPoints": "Club points",
-    "rankGold": "GOLD",
+    "brandSub": "Luxury Fashion",
+    "seasonBadge": "2026",
     "select": "Select",
     "sizeGuide": "Size guide",
     "wishlist": "Wishlist",
@@ -52,7 +52,7 @@
     "viewDetails": "Full details",
     "chooseSize": "Choose your size",
     "savedPieces": "Saved pieces",
-    "wishlistEmpty": "Tap Y on any look to save it here.",
+    "wishlistEmpty": "Tap the heart on any look to save it here.",
     "remove": "Remove"
   },
   "categories": {

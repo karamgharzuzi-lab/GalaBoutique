@@ -29,7 +29,6 @@ import {
 } from "./HexIcon";
 
 const FREE_SHIPPING_THRESHOLD = 500;
-const BASE_POINTS = 2230;
 
 interface GalaHeroStageProps {
   locale: "en" | "he";
@@ -132,7 +131,6 @@ export default function GalaHeroStage({ locale }: GalaHeroStageProps) {
   const [activeIdx, setActiveIdx] = useState(START_INDEX);
   const [selectedSize, setSelectedSize] = useState<string>("M");
   const [bagCount, setBagCount] = useState<number>(0);
-  const [points, setPoints] = useState<number>(BASE_POINTS);
   const [displaySubtotal, setDisplaySubtotal] = useState<number>(0);
   const [barPercent, setBarPercent] = useState<number>(12);
   const [shipsFree, setShipsFree] = useState<boolean>(false);
@@ -539,7 +537,6 @@ export default function GalaHeroStage({ locale }: GalaHeroStageProps) {
       const newCount = getCartCount();
       const newSub = getCartSubtotal();
       setBagCount(newCount);
-      setPoints(BASE_POINTS + newCount * 100);
       setBagAddedToast(true);
       window.setTimeout(() => setBagAddedToast(false), 2600);
 
@@ -672,7 +669,6 @@ export default function GalaHeroStage({ locale }: GalaHeroStageProps) {
       setDisplaySubtotal(s);
       setShipsFree(s >= FREE_SHIPPING_THRESHOLD);
       setBarPercent(s <= 0 ? 12 : Math.min(100, Math.max(18, (s / FREE_SHIPPING_THRESHOLD) * 100)));
-      setPoints(BASE_POINTS + c * 100);
       setWishlistIds(getWishlist());
     };
     syncStores();
@@ -1167,10 +1163,10 @@ export default function GalaHeroStage({ locale }: GalaHeroStageProps) {
         <div className="acct-meta" dir={isHe ? "rtl" : "ltr"}>
           <div className="flex items-start">
             <div>
-              <div className="acct-label">{t("memberPoints")}</div>
-              <div className="acct-pts">{points.toLocaleString()}</div>
+              <div className="acct-label">{t("brandSub")}</div>
+              <div className="acct-pts">GalaBoutique</div>
             </div>
-            <span className="gold-pill">{t("rankGold")}</span>
+            <span className="gold-pill">{t("seasonBadge")}</span>
           </div>
 
           <div className="hud-nav" dir="ltr">
@@ -1439,9 +1435,9 @@ export default function GalaHeroStage({ locale }: GalaHeroStageProps) {
         </div>
       </div>
 
-      {/* 9. Bottom Console Actions (display:contents on desktop, row 7 on mobile) */}
+      {/* 9. Bottom Commercial Actions (display:contents on desktop, row 7 on mobile) */}
       <div className="actions-row">
-        {/* X — Size guide (bl 56, 832) */}
+        {/* Size guide (bl 56, 832) */}
         <button
           type="button"
           className="act bl px"
@@ -1452,13 +1448,21 @@ export default function GalaHeroStage({ locale }: GalaHeroStageProps) {
             setOpenModal("size");
           }}
         >
-          <span className="act-key">X</span>
+          <span className="act-key" aria-hidden="true">
+            <svg width="52%" height="52%" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z" />
+              <path d="m14.5 12.5 2-2" />
+              <path d="m11.5 9.5 2-2" />
+              <path d="m8.5 6.5 2-2" />
+              <path d="m17.5 15.5 2-2" />
+            </svg>
+          </span>
           <span>
             {t("sizeGuide")} · {selectedSize}
           </span>
         </button>
 
-        {/* Y — Wishlist (bc 1022, 832) */}
+        {/* Wishlist (bc 1022, 832) */}
         <button
           type="button"
           className="act bc px"
@@ -1474,15 +1478,17 @@ export default function GalaHeroStage({ locale }: GalaHeroStageProps) {
           }}
         >
           <span className="act-key">
-            Y
+            <svg width="52%" height="52%" viewBox="0 0 24 24" fill={isCurrentWishlisted ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+            </svg>
             <span className={`act-badge ${wishlistIds.length > 0 ? "show" : ""}`}>
               {wishlistIds.length}
             </span>
           </span>
-          <span>{isCurrentWishlisted ? `${t("wishlisted")} ♥` : t("wishlist")}</span>
+          <span>{isCurrentWishlisted ? t("wishlisted") : t("wishlist")}</span>
         </button>
 
-        {/* B — Add to bag (br 1388, 832) */}
+        {/* Add to bag (br 1388, 832) */}
         <button
           type="button"
           className="act br px"
@@ -1491,7 +1497,11 @@ export default function GalaHeroStage({ locale }: GalaHeroStageProps) {
           onClick={handleAddToBag}
         >
           <span ref={bagKeyRef} className="act-key">
-            B
+            <svg width="50%" height="50%" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <path d="M16 10a4 4 0 0 1-8 0" />
+            </svg>
             <span
               ref={bagBadgeRef}
               className={`act-badge ${bagCount > 0 ? "show" : ""}`}

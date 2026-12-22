@@ -74,7 +74,7 @@ export const GALA_COLLECTION: CollectionPiece[] = [
       he: ["הדפס תכלת קפוא בגזרת מידי נשית וזורמת.", "שמלת יום-ערב קלילה מקולקציית גאלה בוטיק."],
     },
     description: {
-      en: "Real GalaBoutique Glacier Chain midi dress in cool ice-blue and crisp white with fitted bust and flowing A-line skirt.",
+      en: "GalaBoutique Glacier Chain midi dress in cool ice-blue and crisp white with fitted bust and flowing A-line skirt.",
       he: "שמלת שרשרת בגוון תכלת ולבן בגזרת מידי מחמיאה ומעודנת.",
     },
     features: [
